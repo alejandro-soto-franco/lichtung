@@ -27,7 +27,13 @@ impl<'a> Context<'a> {
         seq: &'a mut u64,
         backend: &'a mut dyn Dispatch,
     ) -> Self {
-        Context { id, clock, lamport, seq, backend }
+        Context {
+            id,
+            clock,
+            lamport,
+            seq,
+            backend,
+        }
     }
 
     #[inline]

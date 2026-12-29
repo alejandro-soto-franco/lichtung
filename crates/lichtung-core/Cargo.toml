@@ -1,9 +1,12 @@
 [package]
 name = "lichtung-core"
-version = "0.0.0"
+version = "0.1.0"
 edition.workspace = true
 license.workspace = true
+repository.workspace = true
+description = "Actor and causal message interfaces"
+readme = "README.md"
 
 [dependencies]
-lichtung-clock = { path = "../lichtung-clock" }
-lichtung-log = { path = "../lichtung-log" }
+lichtung-clock = { path = "../lichtung-clock", version = "=0.1.0" }
+lichtung-log = { path = "../lichtung-log", version = "=0.1.0" }

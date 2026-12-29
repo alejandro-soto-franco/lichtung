@@ -703,7 +703,7 @@ checksum = "68ab91017fe16c622486840e4c83c9a37afeff978bd239b5293d61ece587de66"
 
 [[package]]
 name = "lichtung-clock"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "proptest",
  "serde",
@@ -712,7 +712,7 @@ dependencies = [
 
 [[package]]
 name = "lichtung-core"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "lichtung-clock",
  "lichtung-log",
@@ -720,7 +720,7 @@ dependencies = [
 
 [[package]]
 name = "lichtung-log"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "jsonschema",
  "serde",
@@ -730,7 +730,7 @@ dependencies = [
 
 [[package]]
 name = "lichtung-prod"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "criterion",
  "jsonschema",
@@ -743,7 +743,7 @@ dependencies = [
 
 [[package]]
 name = "lichtung-replay"
-version = "0.0.0"
+version = "0.1.0"
 dependencies = [
  "lichtung-clock",
  "lichtung-core",

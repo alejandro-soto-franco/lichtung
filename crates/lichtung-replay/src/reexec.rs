@@ -4,10 +4,7 @@
 //! first), so the same actor code runs under both.
 
 use lichtung_clock::{ActorId, Lamport, VectorClock};
-use lichtung_core::{
-    recv_event, Actor, Addr, AnySink, Context, Dispatch, Envelope,
-    MailboxTx,
-};
+use lichtung_core::{recv_event, Actor, Addr, AnySink, Context, Dispatch, Envelope, MailboxTx};
 use lichtung_log::{CausalEvent, Op};
 use std::any::Any;
 use std::collections::{BTreeMap, HashMap};
@@ -79,7 +76,10 @@ impl<'a> RecordedIndex<'a> {
         for v in emits_by_actor.values_mut() {
             v.sort_by_key(|e| e.seq);
         }
-        RecordedIndex { by_id, emits_by_actor }
+        RecordedIndex {
+            by_id,
+            emits_by_actor,
+        }
     }
 }
 
@@ -117,7 +117,10 @@ impl Default for ReplaySystem {
 
 impl ReplaySystem {
     pub fn new() -> Self {
-        ReplaySystem { actors: HashMap::new(), origins: Vec::new() }
+        ReplaySystem {
+            actors: HashMap::new(),
+            origins: Vec::new(),
+        }
     }
 
     /// Register an actor under the SAME name it had in the recorded run.
@@ -183,7 +186,11 @@ struct ReplayDispatch<'a, 'b> {
 
 impl<'a, 'b> Dispatch for ReplayDispatch<'a, 'b> {
     fn next_msg_id(&mut self) -> u64 {
-        let n = self.state.send_count.entry(self.current.clone()).or_insert(0);
+        let n = self
+            .state
+            .send_count
+            .entry(self.current.clone())
+            .or_insert(0);
         *n += 1;
         let j = *n; // the j-th send by `current` (1-based)
         match self
@@ -335,7 +342,12 @@ impl ReplaySystem {
             let lam = entry.1.update(env.lamport);
             entry.2 += 1;
             let produced_recv = recv_event(&dst, entry.2, &entry.0, lam, &env);
-            verify(&state.recorded, &produced_recv, &mut state.divergences, &mut state.produced);
+            verify(
+                &state.recorded,
+                &produced_recv,
+                &mut state.divergences,
+                &mut state.produced,
+            );
 
             if !self.actors.contains_key(&dst) {
                 state.divergences.push(Divergence {
@@ -358,7 +370,10 @@ impl ReplaySystem {
             }
         }
 
-        Ok(ReplayOutcome { replayed, divergences: state.divergences })
+        Ok(ReplayOutcome {
+            replayed,
+            divergences: state.divergences,
+        })
     }
 
     /// Drive one actor under a `ReplayDispatch`: either its `started()` (when `msg`
@@ -379,7 +394,10 @@ impl ReplaySystem {
             .entry(dst.clone())
             .or_insert_with(|| (VectorClock::new(), Lamport::default(), 0));
         let (clock, lamport, seq) = (&mut entry.0, &mut entry.1, &mut entry.2);
-        let mut backend = ReplayDispatch { state, current: dst.clone() };
+        let mut backend = ReplayDispatch {
+            state,
+            current: dst.clone(),
+        };
         let mut ctx = Context::new(dst, clock, lamport, seq, &mut backend);
         match msg {
             Some(m) => actor.handle_any(m, &mut ctx),
@@ -412,14 +430,30 @@ mod tests {
     fn recorded_index_groups_emits_by_actor_sorted() {
         let log = vec![
             CausalEvent {
-                id: "x:2".into(), actor: "x".into(), seq: 2, op: Op::Emit,
-                vclock: BTreeMap::new(), lamport: 2, msg_id: Some("m9".into()),
-                src: Some("x".into()), dst: Some("y".into()), value: None, payload_hash: None,
+                id: "x:2".into(),
+                actor: "x".into(),
+                seq: 2,
+                op: Op::Emit,
+                vclock: BTreeMap::new(),
+                lamport: 2,
+                msg_id: Some("m9".into()),
+                src: Some("x".into()),
+                dst: Some("y".into()),
+                value: None,
+                payload_hash: None,
             },
             CausalEvent {
-                id: "x:1".into(), actor: "x".into(), seq: 1, op: Op::Emit,
-                vclock: BTreeMap::new(), lamport: 1, msg_id: Some("m4".into()),
-                src: Some("x".into()), dst: Some("z".into()), value: None, payload_hash: None,
+                id: "x:1".into(),
+                actor: "x".into(),
+                seq: 1,
+                op: Op::Emit,
+                vclock: BTreeMap::new(),
+                lamport: 1,
+                msg_id: Some("m4".into()),
+                src: Some("x".into()),
+                dst: Some("z".into()),
+                value: None,
+                payload_hash: None,
             },
         ];
         let idx = RecordedIndex::build(&log);
@@ -429,12 +463,26 @@ mod tests {
         assert_eq!(parse_mid(xs[0].msg_id.as_deref().unwrap()), Some(4));
     }
 
-    fn rec_emit(actor: &str, seq: u64, msg_id: &str, dst: &str, lamport: u64, vc: &[(&str, u64)]) -> CausalEvent {
+    fn rec_emit(
+        actor: &str,
+        seq: u64,
+        msg_id: &str,
+        dst: &str,
+        lamport: u64,
+        vc: &[(&str, u64)],
+    ) -> CausalEvent {
         CausalEvent {
-            id: format!("{actor}:{seq}"), actor: actor.into(), seq, op: Op::Emit,
+            id: format!("{actor}:{seq}"),
+            actor: actor.into(),
+            seq,
+            op: Op::Emit,
             vclock: vc.iter().map(|(k, v)| (k.to_string(), *v)).collect(),
-            lamport, msg_id: Some(msg_id.into()), src: Some(actor.into()),
-            dst: Some(dst.into()), value: None, payload_hash: None,
+            lamport,
+            msg_id: Some(msg_id.into()),
+            src: Some(actor.into()),
+            dst: Some(dst.into()),
+            value: None,
+            payload_hash: None,
         }
     }
 
@@ -446,10 +494,15 @@ mod tests {
         ];
         let mut state = ReplayState {
             recorded: RecordedIndex::build(&log),
-            pending: HashMap::new(), send_count: HashMap::new(),
-            divergences: Vec::new(), produced: HashSet::new(),
+            pending: HashMap::new(),
+            send_count: HashMap::new(),
+            divergences: Vec::new(),
+            produced: HashSet::new(),
         };
-        let mut d = ReplayDispatch { state: &mut state, current: ActorId::from("a") };
+        let mut d = ReplayDispatch {
+            state: &mut state,
+            current: ActorId::from("a"),
+        };
         assert_eq!(d.next_msg_id(), 5); // 1st send -> a's 1st recorded emit (m5)
         assert_eq!(d.next_msg_id(), 8); // 2nd send -> m8
     }
@@ -459,13 +512,18 @@ mod tests {
         let log = vec![rec_emit("a", 1, "m5", "b", 1, &[("a", 1)])];
         let mut state = ReplayState {
             recorded: RecordedIndex::build(&log),
-            pending: HashMap::new(), send_count: HashMap::new(),
-            divergences: Vec::new(), produced: HashSet::new(),
+            pending: HashMap::new(),
+            send_count: HashMap::new(),
+            divergences: Vec::new(),
+            produced: HashSet::new(),
         };
         // A re-produced "a:1" that differs from the recorded emit (wrong dst).
         let mut bad = rec_emit("a", 1, "m5", "WRONG", 1, &[("a", 1)]);
         bad.op = Op::Emit;
-        let mut d = ReplayDispatch { state: &mut state, current: ActorId::from("a") };
+        let mut d = ReplayDispatch {
+            state: &mut state,
+            current: ActorId::from("a"),
+        };
         d.record(bad);
         assert_eq!(state.divergences.len(), 1);
         assert_eq!(state.divergences[0].event_id, "a:1");
@@ -493,18 +551,92 @@ mod tests {
     fn relay_log_re_executes_faithfully() {
         // Hand-built recording of: world -> relay (m1); relay -> sink (m2); sink computes.
         let log = vec![
-            CausalEvent { id: "world:1".into(), actor: "world".into(), seq: 1, op: Op::Emit, vclock: [("world".to_string(),1)].into(), lamport: 1, msg_id: Some("m1".into()), src: Some("world".into()), dst: Some("relay".into()), value: None, payload_hash: None },
-            CausalEvent { id: "relay:1".into(), actor: "relay".into(), seq: 1, op: Op::Recv, vclock: [("world".to_string(),1),("relay".to_string(),1)].into(), lamport: 2, msg_id: Some("m1".into()), src: Some("world".into()), dst: Some("relay".into()), value: None, payload_hash: None },
-            CausalEvent { id: "relay:2".into(), actor: "relay".into(), seq: 2, op: Op::Emit, vclock: [("world".to_string(),1),("relay".to_string(),2)].into(), lamport: 3, msg_id: Some("m2".into()), src: Some("relay".into()), dst: Some("sink".into()), value: None, payload_hash: None },
-            CausalEvent { id: "sink:1".into(), actor: "sink".into(), seq: 1, op: Op::Recv, vclock: [("world".to_string(),1),("relay".to_string(),2),("sink".to_string(),1)].into(), lamport: 4, msg_id: Some("m2".into()), src: Some("relay".into()), dst: Some("sink".into()), value: None, payload_hash: None },
-            CausalEvent { id: "sink:2".into(), actor: "sink".into(), seq: 2, op: Op::Compute, vclock: [("world".to_string(),1),("relay".to_string(),2),("sink".to_string(),2)].into(), lamport: 5, msg_id: None, src: None, dst: None, value: None, payload_hash: None },
+            CausalEvent {
+                id: "world:1".into(),
+                actor: "world".into(),
+                seq: 1,
+                op: Op::Emit,
+                vclock: [("world".to_string(), 1)].into(),
+                lamport: 1,
+                msg_id: Some("m1".into()),
+                src: Some("world".into()),
+                dst: Some("relay".into()),
+                value: None,
+                payload_hash: None,
+            },
+            CausalEvent {
+                id: "relay:1".into(),
+                actor: "relay".into(),
+                seq: 1,
+                op: Op::Recv,
+                vclock: [("world".to_string(), 1), ("relay".to_string(), 1)].into(),
+                lamport: 2,
+                msg_id: Some("m1".into()),
+                src: Some("world".into()),
+                dst: Some("relay".into()),
+                value: None,
+                payload_hash: None,
+            },
+            CausalEvent {
+                id: "relay:2".into(),
+                actor: "relay".into(),
+                seq: 2,
+                op: Op::Emit,
+                vclock: [("world".to_string(), 1), ("relay".to_string(), 2)].into(),
+                lamport: 3,
+                msg_id: Some("m2".into()),
+                src: Some("relay".into()),
+                dst: Some("sink".into()),
+                value: None,
+                payload_hash: None,
+            },
+            CausalEvent {
+                id: "sink:1".into(),
+                actor: "sink".into(),
+                seq: 1,
+                op: Op::Recv,
+                vclock: [
+                    ("world".to_string(), 1),
+                    ("relay".to_string(), 2),
+                    ("sink".to_string(), 1),
+                ]
+                .into(),
+                lamport: 4,
+                msg_id: Some("m2".into()),
+                src: Some("relay".into()),
+                dst: Some("sink".into()),
+                value: None,
+                payload_hash: None,
+            },
+            CausalEvent {
+                id: "sink:2".into(),
+                actor: "sink".into(),
+                seq: 2,
+                op: Op::Compute,
+                vclock: [
+                    ("world".to_string(), 1),
+                    ("relay".to_string(), 2),
+                    ("sink".to_string(), 2),
+                ]
+                .into(),
+                lamport: 5,
+                msg_id: None,
+                src: None,
+                dst: None,
+                value: None,
+                payload_hash: None,
+            },
         ];
         let mut sys = ReplaySystem::new();
         let sink = sys.spawn("sink", Sink);
         let relay = sys.spawn("relay", Relay { next: sink });
         sys.origin(&relay, 1u32);
         let outcome = sys.replay(&log).unwrap();
-        assert!(outcome.is_faithful(), "expected faithful replay, got {:?}", outcome.divergences);
+        assert!(
+            outcome.is_faithful(),
+            "expected faithful replay, got {:?}",
+            outcome.divergences
+        );
         assert_eq!(outcome.replayed.timeline.len(), 5);
     }
 
@@ -515,15 +647,29 @@ mod tests {
         let log = vec![rec_emit("a", 1, "m5", "b", 1, &[("a", 1)])];
         let mut state = ReplayState {
             recorded: RecordedIndex::build(&log),
-            pending: HashMap::new(), send_count: HashMap::new(),
-            divergences: Vec::new(), produced: HashSet::new(),
+            pending: HashMap::new(),
+            send_count: HashMap::new(),
+            divergences: Vec::new(),
+            produced: HashSet::new(),
         };
-        let mut d = ReplayDispatch { state: &mut state, current: ActorId::from("a") };
+        let mut d = ReplayDispatch {
+            state: &mut state,
+            current: ActorId::from("a"),
+        };
         assert_eq!(d.next_msg_id(), 5); // 1st send -> m5 (the single recorded emit)
-        let sentinel = d.next_msg_id();  // 2nd send -> over-send path
-        assert!(sentinel >= u64::MAX - 100, "expected sentinel near u64::MAX, got {sentinel}");
-        assert_eq!(state.divergences.len(), 1, "expected exactly one over-send divergence");
-        assert!(state.divergences[0].detail.contains("more sends than the recording"));
+        let sentinel = d.next_msg_id(); // 2nd send -> over-send path
+        assert!(
+            sentinel >= u64::MAX - 100,
+            "expected sentinel near u64::MAX, got {sentinel}"
+        );
+        assert_eq!(
+            state.divergences.len(),
+            1,
+            "expected exactly one over-send divergence"
+        );
+        assert!(state.divergences[0]
+            .detail
+            .contains("more sends than the recording"));
     }
 
     #[test]
@@ -531,14 +677,23 @@ mod tests {
         let log: Vec<CausalEvent> = vec![];
         let mut state = ReplayState {
             recorded: RecordedIndex::build(&log),
-            pending: HashMap::new(), send_count: HashMap::new(),
-            divergences: Vec::new(), produced: HashSet::new(),
+            pending: HashMap::new(),
+            send_count: HashMap::new(),
+            divergences: Vec::new(),
+            produced: HashSet::new(),
         };
         let env = Envelope {
-            msg: Box::new(42u32), vclock: VectorClock::new(), lamport: Lamport(1),
-            msg_id: 7, src: ActorId::from("a"), dst: ActorId::from("b"),
+            msg: Box::new(42u32),
+            vclock: VectorClock::new(),
+            lamport: Lamport(1),
+            msg_id: 7,
+            src: ActorId::from("a"),
+            dst: ActorId::from("b"),
         };
-        let mut d = ReplayDispatch { state: &mut state, current: ActorId::from("a") };
+        let mut d = ReplayDispatch {
+            state: &mut state,
+            current: ActorId::from("a"),
+        };
         d.deliver(&NoopSink, env);
         let got = state.pending.remove(&7).unwrap();
         assert_eq!(*got.msg.downcast::<u32>().unwrap(), 42);

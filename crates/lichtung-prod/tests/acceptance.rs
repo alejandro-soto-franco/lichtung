@@ -88,11 +88,8 @@ async fn fanout_log_is_schema_valid_with_concurrency() {
     );
 
     // 1) Schema conformance: every event validates against the canonical schema.
-    let schema_src = std::fs::read_to_string(
-        concat!(env!("CARGO_MANIFEST_DIR"), "/../lichtung-log/tests/fixtures/event.schema.json"),
-    )
-    .unwrap();
-    let schema: serde_json::Value = serde_json::from_str(&schema_src).unwrap();
+    let schema_src = lichtung_log::EVENT_SCHEMA;
+    let schema: serde_json::Value = serde_json::from_str(schema_src).unwrap();
     let validator = jsonschema::validator_for(&schema).unwrap();
     for e in &events {
         let v = serde_json::to_value(e).unwrap();
@@ -107,9 +104,14 @@ async fn fanout_log_is_schema_valid_with_concurrency() {
         .collect();
     // Non-vacuity guard: there must be recv events for the embedding check to mean anything.
     let recv_count = events.iter().filter(|e| e.op == Op::Recv).count();
-    assert!(recv_count > 0, "expected recv events to verify the embedding");
+    assert!(
+        recv_count > 0,
+        "expected recv events to verify the embedding"
+    );
     for r in events.iter().filter(|e| e.op == Op::Recv) {
-        let em = emits.get(r.msg_id.as_ref().unwrap()).expect("recv without emit");
+        let em = emits
+            .get(r.msg_id.as_ref().unwrap())
+            .expect("recv without emit");
         for (k, &v) in &em.vclock {
             assert!(
                 r.vclock.get(k).copied().unwrap_or(0) >= v,
@@ -120,7 +122,16 @@ async fn fanout_log_is_schema_valid_with_concurrency() {
 
     // 3) Genuine concurrency: worker-a's compute and worker-b's compute are
     //    incomparable (spacelike) — the property M3 visualizes.
-    let ca = events.iter().find(|e| e.actor == "worker-a" && e.op == Op::Compute).unwrap();
-    let cb = events.iter().find(|e| e.actor == "worker-b" && e.op == Op::Compute).unwrap();
-    assert!(concurrent(&ca.vclock, &cb.vclock), "worker computes should be concurrent");
+    let ca = events
+        .iter()
+        .find(|e| e.actor == "worker-a" && e.op == Op::Compute)
+        .unwrap();
+    let cb = events
+        .iter()
+        .find(|e| e.actor == "worker-b" && e.op == Op::Compute)
+        .unwrap();
+    assert!(
+        concurrent(&ca.vclock, &cb.vclock),
+        "worker computes should be concurrent"
+    );
 }

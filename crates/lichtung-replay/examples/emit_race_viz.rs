@@ -9,7 +9,10 @@ use lichtung_log::Op;
 use lichtung_prod::System;
 use std::sync::{Arc, Mutex};
 
-struct Importer { fast: Addr<u32>, slow: Addr<u32> }
+struct Importer {
+    fast: Addr<u32>,
+    slow: Addr<u32>,
+}
 impl Actor for Importer {
     type Msg = u32;
     fn handle(&mut self, n: u32, ctx: &mut Context) {
@@ -18,7 +21,9 @@ impl Actor for Importer {
     }
 }
 
-struct ComputeFast { export: Addr<u32> }
+struct ComputeFast {
+    export: Addr<u32>,
+}
 impl Actor for ComputeFast {
     type Msg = u32;
     fn handle(&mut self, n: u32, ctx: &mut Context) {
@@ -27,7 +32,9 @@ impl Actor for ComputeFast {
     }
 }
 
-struct ComputeSlow { export: Addr<u32> }
+struct ComputeSlow {
+    export: Addr<u32>,
+}
 impl Actor for ComputeSlow {
     type Msg = u32;
     fn handle(&mut self, n: u32, ctx: &mut Context) {
@@ -54,17 +61,29 @@ impl std::io::Write for Buf {
         self.0.lock().unwrap().extend_from_slice(b);
         Ok(b.len())
     }
-    fn flush(&mut self) -> std::io::Result<()> { Ok(()) }
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
 }
 
 /// Run one round and return the replayed log if export received fast-first.
 async fn try_once() -> Option<lichtung_replay::Replayed> {
     let buf = Buf(Arc::new(Mutex::new(Vec::new())));
     let mut sys = System::new(buf.clone());
-    let export      = sys.spawn("export",       Exporter);
-    let fast        = sys.spawn("compute-fast", ComputeFast { export: export.clone() });
-    let slow        = sys.spawn("compute-slow", ComputeSlow { export: export.clone() });
-    let import      = sys.spawn("import",       Importer { fast, slow });
+    let export = sys.spawn("export", Exporter);
+    let fast = sys.spawn(
+        "compute-fast",
+        ComputeFast {
+            export: export.clone(),
+        },
+    );
+    let slow = sys.spawn(
+        "compute-slow",
+        ComputeSlow {
+            export: export.clone(),
+        },
+    );
+    let import = sys.spawn("import", Importer { fast, slow });
     sys.send_external(&import, 1u32);
     sys.run_until_quiescent().await.unwrap();
 
@@ -73,7 +92,9 @@ async fn try_once() -> Option<lichtung_replay::Replayed> {
     let replayed = lichtung_replay::replay_log(&events).unwrap();
 
     // Find export's recv events in timeline order (ascending seq).
-    let mut export_recvs: Vec<_> = replayed.timeline.iter()
+    let mut export_recvs: Vec<_> = replayed
+        .timeline
+        .iter()
         .filter(|e| e.actor == "export" && e.op == Op::Recv)
         .collect();
     export_recvs.sort_by_key(|e| e.seq);
@@ -90,7 +111,9 @@ async fn try_once() -> Option<lichtung_replay::Replayed> {
 
 #[tokio::main(flavor = "multi_thread", worker_threads = 4)]
 async fn main() {
-    let out = std::env::args().nth(1).expect("usage: emit_race_viz <out_dir>");
+    let out = std::env::args()
+        .nth(1)
+        .expect("usage: emit_race_viz <out_dir>");
 
     let mut replayed = None;
     for attempt in 1..=50 {
@@ -125,5 +148,9 @@ async fn main() {
     replayed.write_timeline(tl).unwrap();
     let ps = std::fs::File::create(format!("{out}/poset.json")).unwrap();
     replayed.write_poset(ps).unwrap();
-    eprintln!("wrote {}/timeline.jsonl ({} events) + poset.json", out, replayed.timeline.len());
+    eprintln!(
+        "wrote {}/timeline.jsonl ({} events) + poset.json",
+        out,
+        replayed.timeline.len()
+    );
 }

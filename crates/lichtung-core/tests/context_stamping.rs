@@ -60,7 +60,11 @@ fn send_increments_own_clock_and_emits() {
     assert_eq!(ev.dst.as_deref(), Some("b"));
     assert_eq!(ev.vclock.get("a"), Some(&1));
     let d = &backend.delivered[0];
-    assert_eq!(d.vclock.get(&me), 1, "delivered envelope carries the post-increment clock");
+    assert_eq!(
+        d.vclock.get(&me),
+        1,
+        "delivered envelope carries the post-increment clock"
+    );
     assert_eq!(*d.msg.downcast_ref::<u32>().unwrap(), 99);
 }
 

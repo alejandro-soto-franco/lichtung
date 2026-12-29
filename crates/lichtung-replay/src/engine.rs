@@ -53,7 +53,11 @@ pub fn replay_log(events: &[CausalEvent]) -> Result<Replayed, ReplayError> {
 
     Ok(Replayed {
         timeline,
-        poset_json: PosetJson { events: event_ids, edges, concurrent },
+        poset_json: PosetJson {
+            events: event_ids,
+            edges,
+            concurrent,
+        },
     })
 }
 
@@ -102,14 +106,68 @@ mod tests {
     fn fanout_log() -> Vec<CausalEvent> {
         // world -> source; source -> a, source -> b (a,b concurrent); a,b -> sink.
         vec![
-            with_msg(ev("world", 1, Op::Emit, 1, &[("world", 1)]), "m1", "world", "source"),
-            with_msg(ev("source", 1, Op::Recv, 2, &[("world", 1), ("source", 1)]), "m1", "world", "source"),
-            with_msg(ev("source", 2, Op::Emit, 3, &[("world", 1), ("source", 2)]), "m2", "source", "a"),
-            with_msg(ev("source", 3, Op::Emit, 4, &[("world", 1), ("source", 3)]), "m3", "source", "b"),
-            with_msg(ev("a", 1, Op::Recv, 5, &[("world", 1), ("source", 2), ("a", 1)]), "m2", "source", "a"),
-            with_msg(ev("b", 1, Op::Recv, 6, &[("world", 1), ("source", 3), ("b", 1)]), "m3", "source", "b"),
-            ev("a", 2, Op::Compute, 6, &[("world", 1), ("source", 2), ("a", 2)]),
-            ev("b", 2, Op::Compute, 7, &[("world", 1), ("source", 3), ("b", 2)]),
+            with_msg(
+                ev("world", 1, Op::Emit, 1, &[("world", 1)]),
+                "m1",
+                "world",
+                "source",
+            ),
+            with_msg(
+                ev("source", 1, Op::Recv, 2, &[("world", 1), ("source", 1)]),
+                "m1",
+                "world",
+                "source",
+            ),
+            with_msg(
+                ev("source", 2, Op::Emit, 3, &[("world", 1), ("source", 2)]),
+                "m2",
+                "source",
+                "a",
+            ),
+            with_msg(
+                ev("source", 3, Op::Emit, 4, &[("world", 1), ("source", 3)]),
+                "m3",
+                "source",
+                "b",
+            ),
+            with_msg(
+                ev(
+                    "a",
+                    1,
+                    Op::Recv,
+                    5,
+                    &[("world", 1), ("source", 2), ("a", 1)],
+                ),
+                "m2",
+                "source",
+                "a",
+            ),
+            with_msg(
+                ev(
+                    "b",
+                    1,
+                    Op::Recv,
+                    6,
+                    &[("world", 1), ("source", 3), ("b", 1)],
+                ),
+                "m3",
+                "source",
+                "b",
+            ),
+            ev(
+                "a",
+                2,
+                Op::Compute,
+                6,
+                &[("world", 1), ("source", 2), ("a", 2)],
+            ),
+            ev(
+                "b",
+                2,
+                Op::Compute,
+                7,
+                &[("world", 1), ("source", 3), ("b", 2)],
+            ),
         ]
     }
 
@@ -130,8 +188,12 @@ mod tests {
     fn timeline_respects_causal_order() {
         let log = fanout_log();
         let r = replay_log(&log).unwrap();
-        let rank: std::collections::HashMap<&str, usize> =
-            r.timeline.iter().enumerate().map(|(i, e)| (e.id.as_str(), i)).collect();
+        let rank: std::collections::HashMap<&str, usize> = r
+            .timeline
+            .iter()
+            .enumerate()
+            .map(|(i, e)| (e.id.as_str(), i))
+            .collect();
         // every recv must follow its emit
         assert!(rank["world:1"] < rank["source:1"]);
         assert!(rank["source:2"] < rank["a:1"]);
@@ -149,7 +211,10 @@ mod tests {
                 .any(|(p, q)| (p == x && q == y) || (p == y && q == x))
         };
         // a's compute and b's compute are causally independent -> spacelike.
-        assert!(has("a:2", "b:2"), "worker computes should be concurrent in poset.json");
+        assert!(
+            has("a:2", "b:2"),
+            "worker computes should be concurrent in poset.json"
+        );
     }
 
     #[test]
@@ -159,7 +224,9 @@ mod tests {
         let mut buf = Vec::new();
         r.write_poset(&mut buf).unwrap();
         let v: serde_json::Value = serde_json::from_slice(&buf).unwrap();
-        assert!(v.get("events").is_some() && v.get("edges").is_some() && v.get("concurrent").is_some());
+        assert!(
+            v.get("events").is_some() && v.get("edges").is_some() && v.get("concurrent").is_some()
+        );
     }
 
     #[test]
@@ -170,7 +237,13 @@ mod tests {
         let mut a = Vec::new();
         let mut b = Vec::new();
         replay_log(&log).unwrap().write_timeline(&mut a).unwrap();
-        replay_log(&shuffled).unwrap().write_timeline(&mut b).unwrap();
-        assert_eq!(a, b, "canonical timeline must not depend on recorded input order");
+        replay_log(&shuffled)
+            .unwrap()
+            .write_timeline(&mut b)
+            .unwrap();
+        assert_eq!(
+            a, b,
+            "canonical timeline must not depend on recorded input order"
+        );
     }
 }

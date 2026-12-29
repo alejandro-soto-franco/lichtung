@@ -19,7 +19,9 @@ async fn actor_loop<A: Actor>(
     let mut clock = VectorClock::new();
     let mut lamport = Lamport::default();
     let mut seq = 0u64;
-    let mut backend = ProdDispatch { shared: shared.clone() };
+    let mut backend = ProdDispatch {
+        shared: shared.clone(),
+    };
 
     {
         let mut ctx = Context::new(&id, &mut clock, &mut lamport, &mut seq, &mut backend);
@@ -66,7 +68,12 @@ impl System {
         let (tx, rx) = tokio::sync::mpsc::unbounded_channel::<CausalEvent>();
         let writer = crate::logwriter::spawn_log_writer(rx, w);
         let shared = Arc::new(SharedRuntime::new(tx));
-        System { shared, handles: Vec::new(), writer: Some(writer), senders: Vec::new() }
+        System {
+            shared,
+            handles: Vec::new(),
+            writer: Some(writer),
+            senders: Vec::new(),
+        }
     }
 
     /// Spawn an actor with a stable, human-readable name (appears in the log/viz).
@@ -96,7 +103,8 @@ impl System {
             src: world.clone(),
             dst: to.id().clone(),
         };
-        self.shared.record(lichtung_core::emit_event(&world, 1, &env));
+        self.shared
+            .record(lichtung_core::emit_event(&world, 1, &env));
         self.shared.inc_in_flight();
         let _ = to.deliver(env);
     }
@@ -237,12 +245,16 @@ mod tests {
         assert_eq!(events.len(), 5);
         // Every recv pairs with a prior emit of the same msg_id (M2's poset edge).
         use std::collections::HashSet;
-        let emits: HashSet<_> = events.iter()
+        let emits: HashSet<_> = events
+            .iter()
             .filter(|e| e.op == lichtung_log::Op::Emit)
             .filter_map(|e| e.msg_id.clone())
             .collect();
         for e in events.iter().filter(|e| e.op == lichtung_log::Op::Recv) {
-            assert!(emits.contains(e.msg_id.as_ref().unwrap()), "recv has no matching emit");
+            assert!(
+                emits.contains(e.msg_id.as_ref().unwrap()),
+                "recv has no matching emit"
+            );
         }
     }
 }

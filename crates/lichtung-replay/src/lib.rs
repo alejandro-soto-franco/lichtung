@@ -25,7 +25,10 @@ pub(crate) mod testlog {
             actor: actor.to_string(),
             seq,
             op,
-            vclock: vc.iter().map(|(k, v)| (k.to_string(), *v)).collect::<BTreeMap<_, _>>(),
+            vclock: vc
+                .iter()
+                .map(|(k, v)| (k.to_string(), *v))
+                .collect::<BTreeMap<_, _>>(),
             lamport,
             msg_id: None,
             src: None,
