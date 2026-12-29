@@ -12,7 +12,7 @@ of its happens-before order).
 - `lichtung-log`: causal event log format (JSON-lines), schema-compatible with the `concurrency-causality` analyser.
 - `lichtung-core`: `Actor`, `Addr`, and `Context` traits; the object-safe `Dispatch` seam.
 - `lichtung-prod`: Tokio executor with batched causal-log recording.
-- `lichtung-replay`: poset build, Kahn linearisation, and deterministic re-execution with byte-exact fidelity checking.
+- `lichtung-replay`: poset build, Kahn linearisation, and deterministic re-execution with byte-exact causal-structure fidelity checking. Payload equality is not established by the current event schema.
 
 ## Usage
 

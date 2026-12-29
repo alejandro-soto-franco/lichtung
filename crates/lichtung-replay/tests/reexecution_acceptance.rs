@@ -152,3 +152,35 @@ async fn drifted_handler_is_detected() {
         "a structurally-drifted handler must produce at least one divergence"
     );
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn live_complete_logs_have_exact_vector_clock_embedding() {
+    use lichtung_replay::Poset;
+    for _ in 0..16 {
+        let log = record_fanout().await;
+        let p = Poset::build(&log).unwrap();
+        p.validate_complete_embedding().unwrap();
+        // Independent finite reachability oracle, not the recurrence checker.
+        for (i, a) in log.iter().enumerate() {
+            let mut reachable = vec![false; log.len()];
+            let mut stack = vec![i];
+            while let Some(u) = stack.pop() {
+                for &(src, dst) in &p.edges {
+                    if src == u && !reachable[dst] {
+                        reachable[dst] = true;
+                        stack.push(dst);
+                    }
+                }
+            }
+            for (j, b) in log.iter().enumerate() {
+                let le = a.vclock.keys().chain(b.vclock.keys()).all(|k| {
+                    a.vclock.get(k).copied().unwrap_or(0) <= b.vclock.get(k).copied().unwrap_or(0)
+                });
+                let lt = a.vclock.keys().chain(b.vclock.keys()).any(|k| {
+                    a.vclock.get(k).copied().unwrap_or(0) < b.vclock.get(k).copied().unwrap_or(0)
+                });
+                assert_eq!(reachable[j], le && lt);
+            }
+        }
+    }
+}
