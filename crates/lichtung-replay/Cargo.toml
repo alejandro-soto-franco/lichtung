@@ -6,6 +6,8 @@ license.workspace = true
 repository.workspace = true
 description = "Deterministic causal log replay and fidelity checking"
 readme = "README.md"
+# Real-market example is distributed via the repository, not crate archives.
+exclude = ["examples/data/", "examples/risk_desk.rs"]
 
 [dependencies]
 lichtung-log = { path = "../lichtung-log", version = "=0.1.0" }
