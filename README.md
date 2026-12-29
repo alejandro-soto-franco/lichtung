@@ -29,7 +29,7 @@ Add `lichtung-replay` for offline replay and fidelity checking. For complete log
 
 ## Risk desk example on real market data
 
-`crates/lichtung-replay/examples/risk_desk.rs` runs an end-to-end example on
+`crates/lichtung-replay/examples/risk_desk.rs` runs an end-to-end example from the source repository on
 real Binance BTC/ETH/SOL 1-minute klines (committed as fixtures). Ten actors:
 world feeds into fast (Black-Scholes) and slow (CRR binomial tree) pricers per
 symbol, which fan into a book aggregator (EWMA + last-write-wins) and a
