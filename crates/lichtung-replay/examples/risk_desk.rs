@@ -46,10 +46,15 @@ const SYMBOLS: [&str; 3] = ["btc", "eth", "sol"];
 /// Abramowitz–Stegun normal CDF.
 fn norm_cdf(x: f64) -> f64 {
     let k = 1.0 / (1.0 + 0.2316419 * x.abs());
-    let poly = k * (0.319381530
-        + k * (-0.356563782 + k * (1.781477937 + k * (-1.821255978 + k * 1.330274429))));
+    let poly = k
+        * (0.319381530
+            + k * (-0.356563782 + k * (1.781477937 + k * (-1.821255978 + k * 1.330274429))));
     let nd = (-0.5 * x * x).exp() / (2.0 * std::f64::consts::PI).sqrt();
-    if x >= 0.0 { 1.0 - nd * poly } else { nd * poly }
+    if x >= 0.0 {
+        1.0 - nd * poly
+    } else {
+        nd * poly
+    }
 }
 
 /// Black–Scholes European call — the FAST pricer's closed form.
@@ -145,7 +150,10 @@ struct SymSeries {
 fn load_series(path: &str) -> SymSeries {
     let bytes = std::fs::read(path).unwrap_or_else(|e| panic!("read {path}: {e}"));
     let rows: Vec<Vec<serde_json::Value>> = serde_json::from_slice(&bytes).unwrap();
-    let closes: Vec<f64> = rows.iter().map(|r| r[4].as_str().unwrap().parse().unwrap()).collect();
+    let closes: Vec<f64> = rows
+        .iter()
+        .map(|r| r[4].as_str().unwrap().parse().unwrap())
+        .collect();
     let first_ms = rows.first().unwrap()[0].as_i64().unwrap();
     let last_ms = rows.last().unwrap()[0].as_i64().unwrap();
 
@@ -166,7 +174,12 @@ fn load_series(path: &str) -> SymSeries {
         };
         vols.push(v.max(0.05)); // floor so the pricers stay well-posed
     }
-    SymSeries { closes, vols, first_ms, last_ms }
+    SymSeries {
+        closes,
+        vols,
+        first_ms,
+        last_ms,
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -189,10 +202,10 @@ impl Actor for Feed {
                 let t = Tick {
                     sym,
                     tick: tick as u32,
-                    spot: s.closes[tick],         // REAL close
+                    spot: s.closes[tick],          // REAL close
                     strike: s.closes[tick] * 1.02, // a fixed 2%-OTM call on the real spot
                     t: 30.0 / 365.0,
-                    vol: s.vols[tick],            // realized vol from REAL returns
+                    vol: s.vols[tick], // realized vol from REAL returns
                 };
                 ctx.send(&self.fast[sym], t);
                 ctx.send(&self.slow[sym], t);
@@ -210,7 +223,15 @@ impl Actor for FastPricer {
     fn handle(&mut self, t: Tick, ctx: &mut Context) {
         ctx.compute(); // the single pricing step
         let price = bs_call(t.spot, t.strike, t.t, t.vol);
-        ctx.send(&self.book, Quote { sym: t.sym, tick: t.tick, kind: Kind::Fast, price });
+        ctx.send(
+            &self.book,
+            Quote {
+                sym: t.sym,
+                tick: t.tick,
+                kind: Kind::Fast,
+                price,
+            },
+        );
     }
 }
 
@@ -229,7 +250,15 @@ impl Actor for SlowPricer {
             price = crr_call(t.spot, t.strike, t.t, t.vol, s);
             ctx.compute(); // milestone on this world-line
         }
-        ctx.send(&self.book, Quote { sym: t.sym, tick: t.tick, kind: Kind::Slow, price });
+        ctx.send(
+            &self.book,
+            Quote {
+                sym: t.sym,
+                tick: t.tick,
+                kind: Kind::Slow,
+                price,
+            },
+        );
     }
 }
 
@@ -248,14 +277,21 @@ impl Actor for Book {
             let mut st = self.state.lock().unwrap();
             let cell = &mut st[q.sym];
             // EWMA fold — depends on the ARRIVAL ORDER of concurrent quotes.
-            cell.ewma = if cell.folds == 0 { q.price } else { self.alpha * q.price + (1.0 - self.alpha) * cell.ewma };
+            cell.ewma = if cell.folds == 0 {
+                q.price
+            } else {
+                self.alpha * q.price + (1.0 - self.alpha) * cell.ewma
+            };
             cell.folds += 1;
             // LWW current mark — concurrent fast(t)/slow(t) resolved by arrival.
             if q.tick >= cell.last_tick {
                 cell.last_tick = q.tick;
                 cell.last_kind_is_fast = q.kind == Kind::Fast;
             }
-            Mark { sym: q.sym, ewma: cell.ewma }
+            Mark {
+                sym: q.sym,
+                ewma: cell.ewma,
+            }
         };
         ctx.send(&self.risk, mark);
     }
@@ -316,7 +352,12 @@ struct RunResult {
     events: usize,
 }
 
-async fn run_desk(series: Arc<Vec<SymSeries>>, ticks: u32, steps: usize, session: u64) -> RunResult {
+async fn run_desk(
+    series: Arc<Vec<SymSeries>>,
+    ticks: u32,
+    steps: usize,
+    session: u64,
+) -> RunResult {
     let buf = Buf(Arc::new(Mutex::new(Vec::new())));
     let mut sys = System::new(buf.clone());
 
@@ -325,28 +366,57 @@ async fn run_desk(series: Arc<Vec<SymSeries>>, ticks: u32, steps: usize, session
 
     let risk = sys.spawn(
         "risk",
-        Risk { limits: vec![1500.0, 90.0, 2.5], port: port.clone() },
+        Risk {
+            limits: vec![1500.0, 90.0, 2.5],
+            port: port.clone(),
+        },
     );
     let book = sys.spawn(
         "book",
-        Book { risk: risk.clone(), state: state.clone(), alpha: 0.3 },
+        Book {
+            risk: risk.clone(),
+            state: state.clone(),
+            alpha: 0.3,
+        },
     );
 
     let mut fast = Vec::new();
     let mut slow = Vec::new();
     for sym in 0..SYMBOLS.len() {
-        fast.push(sys.spawn(&format!("fast-{}", SYMBOLS[sym]), FastPricer { book: book.clone() }));
-        slow.push(sys.spawn(&format!("slow-{}", SYMBOLS[sym]), SlowPricer { book: book.clone(), steps }));
+        fast.push(sys.spawn(
+            &format!("fast-{}", SYMBOLS[sym]),
+            FastPricer { book: book.clone() },
+        ));
+        slow.push(sys.spawn(
+            &format!("slow-{}", SYMBOLS[sym]),
+            SlowPricer {
+                book: book.clone(),
+                steps,
+            },
+        ));
     }
 
-    let feed = sys.spawn("feed", Feed { fast, slow, series, ticks });
+    let feed = sys.spawn(
+        "feed",
+        Feed {
+            fast,
+            slow,
+            series,
+            ticks,
+        },
+    );
     sys.send_external(&feed, session);
     let events = sys.run_until_quiescent().await.unwrap();
 
     let log = buf.0.lock().unwrap().clone();
     let book = state.lock().unwrap().clone();
     let port = *port.lock().unwrap();
-    RunResult { log, book, port, events }
+    RunResult {
+        log,
+        book,
+        port,
+        events,
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -356,7 +426,8 @@ async fn run_desk(series: Arc<Vec<SymSeries>>, ticks: u32, steps: usize, session
 /// Vector-clock product order on the wire maps (absent key = 0).
 /// Returns true iff `a` happens-before-or-equal `b`.
 fn leq(a: &BTreeMap<String, u64>, b: &BTreeMap<String, u64>) -> bool {
-    a.iter().all(|(k, va)| b.get(k).copied().unwrap_or(0) >= *va)
+    a.iter()
+        .all(|(k, va)| b.get(k).copied().unwrap_or(0) >= *va)
 }
 fn concurrent(a: &CausalEvent, b: &CausalEvent) -> bool {
     !leq(&a.vclock, &b.vclock) && !leq(&b.vclock, &a.vclock)
@@ -370,7 +441,10 @@ fn fmt_vc(vc: &BTreeMap<String, u64>) -> String {
 
 fn readback(log: &[u8], book: &[BookCell], port: &Portfolio) {
     let events = lichtung_log::read_events(log).unwrap();
-    println!("\n========================  READBACK: {} events  ========================", events.len());
+    println!(
+        "\n========================  READBACK: {} events  ========================",
+        events.len()
+    );
     println!(
         "  desk portfolio realized-variation (folded over the cross-symbol mark stream) = {:.6}  [{} marks, {} breaches]",
         port.rv, port.seen, port.breaches,
@@ -382,11 +456,15 @@ fn readback(log: &[u8], book: &[BookCell], port: &Portfolio) {
         let slow_name = format!("slow-{}", SYMBOLS[sym]);
         let fast_quotes: Vec<&CausalEvent> = events
             .iter()
-            .filter(|e| e.op == Op::Emit && e.actor == fast_name && e.dst.as_deref() == Some("book"))
+            .filter(|e| {
+                e.op == Op::Emit && e.actor == fast_name && e.dst.as_deref() == Some("book")
+            })
             .collect();
         let slow_quotes: Vec<&CausalEvent> = events
             .iter()
-            .filter(|e| e.op == Op::Emit && e.actor == slow_name && e.dst.as_deref() == Some("book"))
+            .filter(|e| {
+                e.op == Op::Emit && e.actor == slow_name && e.dst.as_deref() == Some("book")
+            })
             .collect();
 
         // How many fast×slow quote pairs into the book are causally concurrent?
@@ -407,7 +485,11 @@ fn readback(log: &[u8], book: &[BookCell], port: &Portfolio) {
             cell.ewma,
             cell.folds,
             cell.last_tick,
-            if cell.last_kind_is_fast { "ROUGH/fast" } else { "accurate/slow" },
+            if cell.last_kind_is_fast {
+                "ROUGH/fast"
+            } else {
+                "accurate/slow"
+            },
         );
         println!(
             "      fast→book quotes: {:>4}   slow→book quotes: {:>4}   concurrent pairs: {}/{}  ({:.0}%)",
@@ -452,8 +534,13 @@ fn readback(log: &[u8], book: &[BookCell], port: &Portfolio) {
 
 #[tokio::main(flavor = "multi_thread")]
 async fn main() {
-    let log_path = std::env::args().nth(1).unwrap_or_else(|| "/tmp/lichtung_risk_desk.jsonl".to_string());
-    let steps: usize = std::env::var("LICHTUNG_TREE").ok().and_then(|v| v.parse().ok()).unwrap_or(9000);
+    let log_path = std::env::args()
+        .nth(1)
+        .unwrap_or_else(|| "/tmp/lichtung_risk_desk.jsonl".to_string());
+    let steps: usize = std::env::var("LICHTUNG_TREE")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(9000);
 
     // ---- Load REAL market data (Binance 1-minute klines, committed fixtures). ----
     let dir = format!("{}/examples/data", env!("CARGO_MANIFEST_DIR"));
@@ -462,7 +549,10 @@ async fn main() {
         .map(|p| load_series(&format!("{dir}/{p}.json")))
         .collect();
     let avail = series.iter().map(|s| s.closes.len()).min().unwrap();
-    let want: u32 = std::env::var("LICHTUNG_TICKS").ok().and_then(|v| v.parse().ok()).unwrap_or(240);
+    let want: u32 = std::env::var("LICHTUNG_TICKS")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(240);
     let ticks = want.min(avail as u32);
     println!("== Real market data: Binance BTC/ETH/SOL 1m closes ==");
     for (i, s) in series.iter().enumerate() {
@@ -482,7 +572,10 @@ async fn main() {
     let session = series[0].last_ms as u64;
 
     // ---- Phase 1: the real ~10s run, streamed to a persisted log on disk. ----
-    println!("\n== Phase 1: running the risk desk ({} real ticks/symbol, {}-step slow trees) ==", ticks, steps);
+    println!(
+        "\n== Phase 1: running the risk desk ({} real ticks/symbol, {}-step slow trees) ==",
+        ticks, steps
+    );
     let t0 = Instant::now();
     let run = run_desk(series.clone(), ticks, steps, session).await;
     let elapsed = t0.elapsed();
@@ -504,11 +597,18 @@ async fn main() {
     println!("  Portfolio realized-variation across runs (differs ⇒ the risk number is race-determined):");
     for r in 0..6 {
         let small = run_desk(series.clone(), 60.min(ticks), 512, session).await;
-        println!("    run {}:  rv = {:.6}   (over {} marks)", r + 1, small.port.rv, small.port.seen);
+        println!(
+            "    run {}:  rv = {:.6}   (over {} marks)",
+            r + 1,
+            small.port.rv,
+            small.port.seen
+        );
     }
 
     // ---- Phase 4: lichtung's own engine — deterministic replay of one log. ----
-    println!("\n========================  REPLAY: deterministic linearization  ========================");
+    println!(
+        "\n========================  REPLAY: deterministic linearization  ========================"
+    );
     let one = run_desk(series.clone(), 6.min(ticks), 64, session).await;
     let evs = lichtung_log::read_events(one.log.as_slice()).unwrap();
     let r1 = lichtung_replay::replay_log(&evs).unwrap();
@@ -523,5 +623,7 @@ async fn main() {
         b1 == b2,
         r1.poset_json.concurrent.len(),
     );
-    println!("  ⇒ the original run is non-reproducible, but ANY captured log replays deterministically.");
+    println!(
+        "  ⇒ the original run is non-reproducible, but ANY captured log replays deterministically."
+    );
 }

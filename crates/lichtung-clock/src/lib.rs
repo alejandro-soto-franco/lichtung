@@ -1,10 +1,21 @@
 //! Vector clocks and Lamport stamps: the exact happens-before embedding.
 
-use std::collections::BTreeMap;
 use std::cmp::Ordering;
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Clone,
+    Copy,
+    Debug,
+    Default,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    serde::Serialize,
+    serde::Deserialize,
+)]
 pub struct Lamport(pub u64);
 
 impl Lamport {
@@ -62,8 +73,7 @@ pub struct VectorClock(BTreeMap<ActorId, u64>);
 impl PartialEq for VectorClock {
     fn eq(&self, other: &Self) -> bool {
         // Two clocks are equal if all actors have the same timestamp (treating missing as 0)
-        let all_keys: std::collections::BTreeSet<_> =
-            self.0.keys().chain(other.0.keys()).collect();
+        let all_keys: std::collections::BTreeSet<_> = self.0.keys().chain(other.0.keys()).collect();
         all_keys.iter().all(|k| self.get(k) == other.get(k))
     }
 }
@@ -214,10 +224,16 @@ mod tests {
     fn set_zero_removes_entry_canonical() {
         let mut vc = VectorClock::new();
         vc.set(ActorId::from("a"), 0);
-        assert!(vc.to_string_map().is_empty(), "set(_,0) must not store a 0 entry");
+        assert!(
+            vc.to_string_map().is_empty(),
+            "set(_,0) must not store a 0 entry"
+        );
         vc.set(ActorId::from("a"), 3);
         vc.set(ActorId::from("a"), 0);
-        assert!(vc.to_string_map().is_empty(), "setting back to 0 must remove the entry");
+        assert!(
+            vc.to_string_map().is_empty(),
+            "setting back to 0 must remove the entry"
+        );
     }
 
     #[test]
@@ -227,7 +243,10 @@ mod tests {
         vc.set(ActorId::from("b"), 0);
         let m = vc.to_string_map();
         assert_eq!(m.get("a"), Some(&2));
-        assert!(m.get("b").is_none(), "wire vclock must omit zero-valued components");
+        assert!(
+            m.get("b").is_none(),
+            "wire vclock must omit zero-valued components"
+        );
     }
 
     #[test]

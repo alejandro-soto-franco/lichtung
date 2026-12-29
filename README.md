@@ -1,8 +1,8 @@
 # lichtung
 
 A Rust actor library where causal observability is a first-class runtime
-property. Lock-free mailboxes stamp every message with a vector clock; the same
-actor code runs under a lock-free multi-core executor (records the causal log)
+property. Tokio mailboxes stamp every message with a vector clock; the same
+actor code runs under a multi-core executor (records the causal log)
 or a deterministic executor (replays a recorded log through one linear extension
 of its happens-before order).
 
@@ -11,7 +11,7 @@ of its happens-before order).
 - `lichtung-clock`: vector clocks and Lamport stamps with exact happens-before embedding.
 - `lichtung-log`: causal event log format (JSON-lines), schema-compatible with the `concurrency-causality` analyser.
 - `lichtung-core`: `Actor`, `Addr`, and `Context` traits; the object-safe `Dispatch` seam.
-- `lichtung-prod`: lock-free Tokio executor with batched causal-log recording.
+- `lichtung-prod`: Tokio executor with batched causal-log recording.
 - `lichtung-replay`: poset build, Kahn linearisation, and deterministic re-execution with byte-exact fidelity checking.
 
 ## Usage
@@ -19,13 +19,13 @@ of its happens-before order).
 Add the crates you need to your `Cargo.toml`. The minimal production setup:
 
 ```toml
-lichtung-clock = { git = "https://github.com/alejandro-soto-franco/lichtung" }
-lichtung-log   = { git = "https://github.com/alejandro-soto-franco/lichtung" }
-lichtung-core  = { git = "https://github.com/alejandro-soto-franco/lichtung" }
-lichtung-prod  = { git = "https://github.com/alejandro-soto-franco/lichtung" }
+lichtung-clock = "0.1"
+lichtung-log = "0.1"
+lichtung-core = "0.1"
+lichtung-prod = "0.1"
 ```
 
-Add `lichtung-replay` for offline replay and fidelity checking.
+Add `lichtung-replay` for offline replay and fidelity checking. For complete logs, `Poset::validate_complete_embedding` verifies the exact vector-clock recurrence, unique coordinates and message endpoints. The basic `validate` method checks reconstructed edges and also accommodates partial logs.
 
 ## Risk desk example on real market data
 
@@ -39,8 +39,7 @@ The bug: each tick's fast and slow quotes are causally concurrent (spacelike),
 so the book's fold order and the portfolio risk number are scheduler-determined.
 This is invisible to any timestamp or value log and is legible only from the
 vector-clock record. The readback proves it: 100% of fast-vs-slow quote pairs
-into the book are incomparable by vector clock. Replay is byte-deterministic
-across any number of re-runs.
+into the book are incomparable by vector clock. The replay tests check byte-identical replay for the recorded fixture.
 
 ```
 cargo run -p lichtung-replay --example risk_desk

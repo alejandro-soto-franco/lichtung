@@ -9,6 +9,8 @@ pub enum ReplayError {
     DuplicateSeq(String, u64),
     #[error("causal inconsistency: edge {0} -> {1}, but their vclocks are not strictly ordered")]
     Inconsistent(String, String),
+    #[error("invalid complete trace at {event}: {reason}")]
+    InvalidCompleteTrace { event: String, reason: String },
     #[error("poset has a cycle; {0} events could not be scheduled")]
     Cycle(usize),
     #[error("io error: {0}")]

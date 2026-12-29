@@ -54,10 +54,30 @@ mod tests {
     fn fanin_log() -> Vec<lichtung_log::CausalEvent> {
         // world -> a (m1); world -> b (m2); a and b are concurrent; both -> sink.
         vec![
-            with_msg(ev("world", 1, Op::Emit, 1, &[("world", 1)]), "m1", "world", "a"),
-            with_msg(ev("world", 2, Op::Emit, 2, &[("world", 2)]), "m2", "world", "b"),
-            with_msg(ev("a", 1, Op::Recv, 3, &[("world", 1), ("a", 1)]), "m1", "world", "a"),
-            with_msg(ev("b", 1, Op::Recv, 4, &[("world", 2), ("b", 1)]), "m2", "world", "b"),
+            with_msg(
+                ev("world", 1, Op::Emit, 1, &[("world", 1)]),
+                "m1",
+                "world",
+                "a",
+            ),
+            with_msg(
+                ev("world", 2, Op::Emit, 2, &[("world", 2)]),
+                "m2",
+                "world",
+                "b",
+            ),
+            with_msg(
+                ev("a", 1, Op::Recv, 3, &[("world", 1), ("a", 1)]),
+                "m1",
+                "world",
+                "a",
+            ),
+            with_msg(
+                ev("b", 1, Op::Recv, 4, &[("world", 2), ("b", 1)]),
+                "m2",
+                "world",
+                "b",
+            ),
         ]
     }
 
@@ -66,10 +86,16 @@ mod tests {
         let events = fanin_log();
         let p = Poset::build(&events).unwrap();
         let order = linearize(&p).unwrap();
-        let pos: std::collections::HashMap<usize, usize> =
-            order.iter().enumerate().map(|(rank, &i)| (i, rank)).collect();
+        let pos: std::collections::HashMap<usize, usize> = order
+            .iter()
+            .enumerate()
+            .map(|(rank, &i)| (i, rank))
+            .collect();
         for &(a, b) in &p.edges {
-            assert!(pos[&a] < pos[&b], "edge {a}->{b} violated by the linear extension");
+            assert!(
+                pos[&a] < pos[&b],
+                "edge {a}->{b} violated by the linear extension"
+            );
         }
     }
 

@@ -30,7 +30,13 @@ pub fn emit_event(actor: &ActorId, seq: u64, env: &Envelope) -> CausalEvent {
 }
 
 /// `recv`: `clock` is the receiver's clock AFTER merge+increment; `lamport` after update.
-pub fn recv_event(actor: &ActorId, seq: u64, clock: &VectorClock, lamport: u64, env: &Envelope) -> CausalEvent {
+pub fn recv_event(
+    actor: &ActorId,
+    seq: u64,
+    clock: &VectorClock,
+    lamport: u64,
+    env: &Envelope,
+) -> CausalEvent {
     CausalEvent {
         id: id_of(actor, seq),
         actor: actor.to_string(),

@@ -14,7 +14,11 @@ pub struct Addr<M> {
 
 impl<M> Clone for Addr<M> {
     fn clone(&self) -> Self {
-        Addr { id: self.id.clone(), sink: self.sink.clone(), _pd: PhantomData }
+        Addr {
+            id: self.id.clone(),
+            sink: self.sink.clone(),
+            _pd: PhantomData,
+        }
     }
 }
 
@@ -23,7 +27,11 @@ impl<M: Send + 'static> Addr<M> {
     /// author (prod/replay) uses to mint addresses; not part of the user API.
     #[doc(hidden)]
     pub fn new(id: ActorId, sink: Arc<dyn AnySink>) -> Self {
-        Addr { id, sink, _pd: PhantomData }
+        Addr {
+            id,
+            sink,
+            _pd: PhantomData,
+        }
     }
 
     pub fn id(&self) -> &ActorId {

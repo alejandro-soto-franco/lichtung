@@ -116,12 +116,20 @@ async fn replay_is_deterministic() {
     {
         let (mut sys, source) = rebuild_faithful();
         sys.origin(&source, 1u32);
-        sys.replay(&log).unwrap().replayed.write_timeline(&mut a).unwrap();
+        sys.replay(&log)
+            .unwrap()
+            .replayed
+            .write_timeline(&mut a)
+            .unwrap();
     }
     {
         let (mut sys, source) = rebuild_faithful();
         sys.origin(&source, 1u32);
-        sys.replay(&log).unwrap().replayed.write_timeline(&mut b).unwrap();
+        sys.replay(&log)
+            .unwrap()
+            .replayed
+            .write_timeline(&mut b)
+            .unwrap();
     }
     assert_eq!(a, b, "replay timeline must be byte-identical across runs");
 }

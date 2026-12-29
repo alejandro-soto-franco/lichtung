@@ -1,6 +1,9 @@
 //! The causal event log: `CausalEvent` + JSON-lines I/O.
 //! Wire-compatible with concurrency-causality's `event.schema.json`.
 
+/// Canonical JSON schema for the causal event wire format.
+pub const EVENT_SCHEMA: &str = include_str!("../tests/fixtures/event.schema.json");
+
 use std::collections::BTreeMap;
 use std::io::{BufRead, Write};
 
@@ -104,7 +107,10 @@ mod tests {
         e.value = None; // Some(0.5) → None: real transition
         let s = serde_json::to_string(&e).unwrap();
         assert!(!s.contains("payload_hash"));
-        assert!(!s.contains("value"), "None fields must be omitted from wire form");
+        assert!(
+            !s.contains("value"),
+            "None fields must be omitted from wire form"
+        );
     }
 
     #[test]
