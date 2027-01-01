@@ -1,10 +1,14 @@
 # lichtung
 
-A Rust actor library where causal observability is a first-class runtime
-property. Tokio mailboxes stamp every message with a vector clock; the same
-actor code runs under a multi-core executor (records the causal log)
-or a deterministic executor (replays a recorded log through one linear extension
-of its happens-before order).
+![Rust · Actors](https://img.shields.io/badge/Rust-Actors-26675f?style=flat-square)
+
+Every message in a Lichtung mailbox has a vector clock. Record a run on several cores, then replay a compatible order of events on the deterministic executor. Both executors run the same actor code.
+
+[Crates](#crates) · [Usage](#usage) · [Performance](#performance)
+
+<img src="docs/readme/concurrent-quotes.png" width="610" alt="One tick causes a fast quote and a slow quote. Neither quote depends on the other. Either can reach the book first.">
+
+In the [risk desk example](#risk-desk-example-on-real-market-data), both pricers see the same tick. The book can receive the two quotes in either order without violating causality. [Figure source](docs/readme/concurrent-quotes.tex)
 
 ## Crates
 

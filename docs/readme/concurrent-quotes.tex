@@ -1,0 +1,44 @@
+% Build with pdflatex, then run pdftocairo -png -singlefile -scale-to 1500 on the PDF.
+\documentclass[11pt,tikz,border=5pt]{standalone}
+\usepackage{amsmath,amssymb}
+\input{glyphtounicode}
+\pdfgentounicode=1
+\usetikzlibrary{arrows.meta,calc}
+\definecolor{ResearchBlue}{HTML}{2F5D9E}
+\definecolor{ResearchOrange}{HTML}{B25421}
+\definecolor{ResearchGrid}{HTML}{DEE4EB}
+\begin{document}
+\begin{tikzpicture}[x=1pt,y=1pt,line cap=round,line join=round,
+  every node/.style={text=black,inner sep=1pt},
+  title/.style={font=\bfseries\large},
+  arrow/.style={-{Stealth[length=5pt,width=4pt]},line width=1pt},
+  dark/.style={draw=ResearchBlue,line width=1.25pt},
+  warm/.style={draw=ResearchOrange,line width=1.25pt}]
+\path[use as bounding box] (0,0) rectangle (270,174);
+
+\node[title] at (135,162) {One tick admits two quote orders};
+\node (tick) at (23,107) {Tick};
+\node (fast) at (126,132) {Fast quote $F$};
+\node (slow) at (126,82) {Slow quote $S$};
+\node (book) at (240,107) {Book};
+\draw[arrow,dark] (tick.east) to[out=0,in=180] (fast.west);
+\draw[arrow,warm,dashed] (tick.east) to[out=0,in=180] (slow.west);
+\draw[arrow,dark] (fast.east) to[out=0,in=180] (book.west);
+\draw[arrow,warm,dashed] (slow.east) to[out=0,in=180] (book.west);
+\node at (126,107) {$F\parallel S$};
+\draw[ResearchGrid] (4,62)--(266,62);
+\node at (66,47) {Order 1};
+\node at (204,47) {Order 2};
+\foreach \x in {66,204}
+  \draw[arrow] ({\x-9},22) -- ({\x+9},22);
+\foreach \x in {44,226}{
+  \fill[ResearchBlue!12] (\x,22) circle (10pt);
+  \draw[dark] (\x,22) circle (10pt);
+  \node at (\x,22) {$F$};
+}
+\foreach \x in {88,182}{
+  \filldraw[fill=ResearchOrange!12,warm] ({\x-9},13) rectangle ++(18,18);
+  \node at (\x,22) {$S$};
+}
+\end{tikzpicture}
+\end{document}
